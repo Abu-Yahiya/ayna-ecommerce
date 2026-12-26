@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Default hero background: a warm studio with an arched mirror. Replace it in Admin → Settings → Appearance. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120d0a"/>
+      <stop offset=".55" stop-color="#22150f"/>
+      <stop offset="1" stop-color="#3b2317"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="1130" cy="400" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2b56b" stop-opacity=".55"/>
+      <stop offset=".42" stop-color="#c7743c" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#c7743c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rose" cx="260" cy="820" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b4554a" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#b4554a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mirror" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d39f" stop-opacity=".34"/>
+      <stop offset=".6" stop-color="#d48a4f" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#8a4b24" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c1b12"/>
+      <stop offset="1" stop-color="#0f0a08"/>
+    </linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe2b8" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#ffe2b8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur40" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <filter id="blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .92  0 0 0 0 .82  0 0 0 .07 0"/></filter>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#rose)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+
+  <!-- light falling from the top left -->
+  <path d="M380 -40 L760 -40 L1340 900 L820 900 Z" fill="url(#ray)"/>
+
+  <!-- arched mirror -->
+  <path d="M860 712V372a262 262 0 0 1 524 0v340Z" fill="url(#mirror)"/>
+  <path d="M860 712V372a262 262 0 0 1 524 0v340" fill="none" stroke="#f2c48a" stroke-opacity=".5" stroke-width="2.5"/>
+  <path d="M826 712V372a296 296 0 0 1 592 0v340" fill="none" stroke="#f2c48a" stroke-opacity=".16" stroke-width="1.5"/>
+  <path d="M960 330 1080 210M990 372 1132 230" stroke="#fff3df" stroke-opacity=".22" stroke-width="14" stroke-linecap="round" filter="url(#blur8)"/>
+
+  <!-- floor and reflection -->
+  <rect y="712" width="1600" height="188" fill="url(#floor)"/>
+  <path d="M0 712.5H1600" stroke="#f2c48a" stroke-opacity=".22"/>
+  <ellipse cx="1122" cy="724" rx="440" ry="40" fill="#f2b56b" fill-opacity=".22" filter="url(#blur40)"/>
+  <path d="M860 712V780M1384 712V780" stroke="#f2c48a" stroke-opacity=".08" stroke-width="2"/>
+
+  <!-- plinths -->
+  <g fill="#3a2419">
+    <rect x="958" y="612" width="128" height="100" rx="6"/>
+    <rect x="1104" y="572" width="150" height="140" rx="6"/>
+  </g>
+  <g fill="#5a3826" fill-opacity=".75">
+    <rect x="958" y="612" width="128" height="6" rx="3"/>
+    <rect x="1104" y="572" width="150" height="6" rx="3"/>
+  </g>
+
+  <!-- dust in the light -->
+  <g fill="#ffe7c4">
+    <circle cx="1010" cy="250" r="2.4" opacity=".5"/>
+    <circle cx="1220" cy="190" r="1.6" opacity=".45"/>
+    <circle cx="1300" cy="330" r="3" opacity=".3"/>
+    <circle cx="930" cy="470" r="1.8" opacity=".4"/>
+    <circle cx="1180" cy="440" r="2.2" opacity=".35"/>
+    <circle cx="720" cy="300" r="1.6" opacity=".3"/>
+    <circle cx="1450" cy="520" r="2" opacity=".25"/>
+  </g>
+
+  <rect width="1600" height="900" filter="url(#grain)"/>
+</svg>

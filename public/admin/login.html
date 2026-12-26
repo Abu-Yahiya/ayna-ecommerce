@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin</title>
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/font.css">
+<link rel="stylesheet" href="/assets/css/store.css">
+<link rel="stylesheet" href="/assets/css/admin.css">
+<script type="module" src="/assets/js/admin/login.js"></script>
+</head>
+<body class="admin">
+<main class="admin-login">
+  <section class="login-art" aria-hidden="true">
+    <span class="brand" id="login-brand"></span>
+    <div>
+      <h2>Run your shop from one place.</h2>
+      <p>Confirm orders, update stock and edit products. Changes show in the shop right away.</p>
+    </div>
+  </section>
+  <div class="login-side">
+    <div class="panel">
+      <div><h1 style="font-size:1.8rem;font-weight:800;letter-spacing:-0.03em">Admin login</h1><p class="muted" id="store-name"></p></div>
+      <div id="msg"></div>
+      <form id="form" class="form-grid" novalidate>
+        <div class="field"><label for="email">Email</label><input class="input" id="email" name="login" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-block" type="submit">Log in</button>
+      </form>
+      <p class="muted" style="font-size:.9rem">Forgot the password? Use <a href="/forgot-password">password reset</a>, or run <code>npm run create-admin</code> on the server.</p>
+      <p><a href="/">← Back to the shop</a></p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

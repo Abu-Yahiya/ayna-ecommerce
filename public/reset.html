@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password</title>
+<meta name="description" content="Perfumes, cosmetics and electronics with cash on delivery across Bangladesh.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf8f5">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/font.css">
+<link rel="stylesheet" href="/assets/css/store.css">
+<script type="module" src="/assets/js/pages/auth.js"></script>
+</head>
+<body data-page="reset">
+<a class="skip" href="#main">Skip to content</a>
+<div id="site-header"></div>
+<main id="main">
+<div class="wrap auth">
+  <div class="panel">
+    <div style="display:grid;gap:6px"><h1>Choose a new password</h1></div>
+    <div id="msg"></div>
+    <form id="form" novalidate>
+      <div class="field">
+      <label for="password">New password</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <span class="hint">At least 8 characters.</span>
+      <span class="err" data-for="password" hidden>
+      </span>
+      </div>
+      <div class="field">
+      <label for="confirm">Repeat new password</label>
+      <input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+      <span class="err" data-for="confirm" hidden>
+      </span>
+      </div>
+      <button class="btn btn-block" type="submit">Save new password</button>
+    </form>
+    
+  </div>
+</div>
+</main>
+<div id="site-footer">
+      </div>
+<noscript>
+      <div class="wrap">
+      <p class="alert alert-warn">Please turn on JavaScript to shop on this website.</p>
+      </div>
+      </noscript>
+</body>
+</html>

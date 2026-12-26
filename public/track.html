@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track your order</title>
+<meta name="description" content="Perfumes, cosmetics and electronics with cash on delivery across Bangladesh.">
+<meta name="theme-color" content="#faf8f5">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/font.css">
+<link rel="stylesheet" href="/assets/css/store.css">
+<script type="module" src="/assets/js/pages/auth.js"></script>
+</head>
+<body data-page="track">
+<a class="skip" href="#main">Skip to content</a>
+<div id="site-header"></div>
+<main id="main">
+<div class="wrap auth">
+  <div class="panel">
+    <div style="display:grid;gap:6px"><h1>Track your order</h1><p class="muted">Enter the order number from your confirmation and the phone number you used.</p></div>
+    <div id="msg"></div>
+    <form id="form" novalidate>
+      <div class="field">
+      <label for="order_no">Order number</label>
+      <input class="input" id="order_no" name="order_no" inputmode="numeric" placeholder="e.g. 100025" required>
+      <span class="err" data-for="order_no" hidden>
+      </span>
+      </div>
+      <div class="field">
+      <label for="phone">Mobile number</label>
+      <input class="input" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required>
+      <span class="err" data-for="phone" hidden>
+      </span>
+      </div>
+      <button class="btn btn-block" type="submit">Find my order</button>
+    </form>
+    <p class="muted">Have an account? <a href="/login?next=/account">Log in</a> to see all your orders.</p>
+  </div>
+</div>
+</main>
+<div id="site-footer">
+      </div>
+<noscript>
+      <div class="wrap">
+      <p class="alert alert-warn">Please turn on JavaScript to shop on this website.</p>
+      </div>
+      </noscript>
+</body>
+</html>

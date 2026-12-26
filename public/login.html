@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in</title>
+<meta name="description" content="Perfumes, cosmetics and electronics with cash on delivery across Bangladesh.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf8f5">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/font.css">
+<link rel="stylesheet" href="/assets/css/store.css">
+<script type="module" src="/assets/js/pages/auth.js"></script>
+</head>
+<body data-page="login">
+<a class="skip" href="#main">Skip to content</a>
+<div id="site-header"></div>
+<main id="main">
+<div class="wrap auth">
+  <div class="panel">
+    <div style="display:grid;gap:6px"><h1>Log in</h1></div>
+    <div id="msg"></div>
+    <form id="form" novalidate>
+      <div class="field">
+      <label for="login">Email or mobile number</label>
+      <input class="input" id="login" name="login" autocomplete="username" required>
+      <span class="err" data-for="login" hidden>
+      </span>
+      </div>
+      <div class="field">
+      <label for="password">Password</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <span class="err" data-for="password" hidden>
+      </span>
+      </div>
+      <button class="btn btn-block" type="submit">Log in</button>
+    </form>
+    <p>
+      <a href="/forgot-password">Forgot your password?</a>
+      </p>
+      <p class="muted">New here? <a href="/register" data-keep-next>Create an account</a>
+      </p>
+  </div>
+</div>
+</main>
+<div id="site-footer">
+      </div>
+<noscript>
+      <div class="wrap">
+      <p class="alert alert-warn">Please turn on JavaScript to shop on this website.</p>
+      </div>
+      </noscript>
+</body>
+</html>
