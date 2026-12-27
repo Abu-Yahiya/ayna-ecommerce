@@ -1,4 +1,4 @@
-import { initLayout, api, html, render, $, $$, productCard, bindQuickAdd, money } from '../core.js';
+import { initLayout, api, html, render, raw, $, $$, productCard, bindQuickAdd, money } from '../core.js';
 
 const store = await initLayout({ title: 'Shop' });
 bindQuickAdd();
@@ -27,7 +27,7 @@ function renderFilters(facets) {
     <div class="filters-close"><h2 style="font-size:1.3rem">Filters</h2><button class="btn btn-ghost btn-sm" type="button" data-close-filters>Close</button></div>
     <fieldset>
       <legend>Category</legend>
-      <ul class="cat-links">
+      <ul class="cat-links opt-list ${(store?.categories || []).length + 1 > 5 ? 'is-scroll' : ''}" data-scroll-list>
         <li><a href="/shop" data-cat="" ${!cat ? html`aria-current="true"` : ''}><span>All products</span></a></li>
         ${(store?.categories || []).map((c) => html`<li><a href="/shop?category=${c.slug}" data-cat="${c.slug}" ${cat === c.slug ? html`aria-current="true"` : ''}><span>${c.name}</span><span class="muted">${c.product_count}</span></a></li>`)}
       </ul>
@@ -35,7 +35,9 @@ function renderFilters(facets) {
     ${facets.brands.length ? html`
       <fieldset>
         <legend>Brand</legend>
-        ${facets.brands.map((b) => html`<label class="check"><input type="checkbox" value="${b.slug}" data-brand ${brands.has(b.slug) ? html`checked` : ''}> <span>${b.name} <span class="muted">(${b.count})</span></span></label>`)}
+        <div class="opt-list ${facets.brands.length > 5 ? 'is-scroll' : ''}" data-scroll-list>
+          ${facets.brands.map((b) => html`<label class="check"><input type="checkbox" value="${b.slug}" data-brand ${brands.has(b.slug) ? html`checked` : ''}> <span>${b.name} <span class="muted">(${b.count})</span></span></label>`)}
+        </div>
       </fieldset>` : ''}
     <fieldset>
       <legend>Price (৳)</legend>
@@ -75,6 +77,11 @@ filtersEl.addEventListener('submit', (e) => {
   setParams({ min: f.get('min'), max: f.get('max') });
 });
 
+function syncFade(list) {
+  list.classList.toggle('at-end', list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
+}
+filtersEl.addEventListener('scroll', (e) => { if (e.target.matches?.('[data-scroll-list]')) syncFade(e.target); }, true);
+
 function openFilters() { filtersEl.dataset.open = 'true'; document.body.style.overflow = 'hidden'; $('[data-close-filters]', filtersEl)?.focus(); }
 function closeFilters() {
   if (filtersEl.dataset.open !== 'true') return;
@@ -104,9 +111,51 @@ function removeChip(key) {
 }
 
 let seq = 0;
+const PAGE_SIZE = Math.min(60, Math.max(4, Number(new URLSearchParams(location.search).get('per')) || 24));
+let state = { page: 1, pages: 1, total: 0, shown: 0 };
+
+function loadMoreHtml() {
+  const done = state.page >= state.pages;
+  if (state.total <= PAGE_SIZE && done) return '';
+  const pct = Math.min(100, Math.round((state.shown / Math.max(1, state.total)) * 100));
+  return html`
+    <p class="count" aria-live="polite">Showing ${state.shown} of ${state.total} products</p>
+    <div class="progress" aria-hidden="true"><i style="--pct:${pct}%"></i></div>
+    ${done ? '' : html`<button class="btn btn-ghost" type="button" data-load-more>Load more products</button>`}`;
+}
+
+async function loadMore(btn) {
+  if (state.page >= state.pages || btn.classList.contains('is-loading')) return;
+  const my = seq;
+  btn.classList.add('is-loading');
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
+  const p = params();
+  p.delete('page');
+  try {
+    const data = await api(`/api/products?${p}&limit=${PAGE_SIZE}&page=${state.page + 1}`);
+    if (my !== seq) return;
+    const grid = $('.grid-products', resultsEl);
+    const first = grid.children.length;
+    const frag = document.createElement('div');
+    render(frag, html`${data.items.map((x, i) => productCard(x, { lazy: true }))}`);
+    [...frag.children].forEach((card, i) => { card.classList.add('is-new'); card.style.setProperty('--n', i % 8); });
+    grid.append(...frag.children);
+    state = { ...state, page: data.page, pages: data.pages, total: data.total, shown: state.shown + data.items.length };
+    render($('.load-more', resultsEl), loadMoreHtml());
+    // Move keyboard focus to the first new product so screen reader and keyboard users continue from there.
+    grid.children[first]?.querySelector('h3 a')?.focus({ preventScroll: true });
+  } catch (err) {
+    btn.classList.remove('is-loading');
+    btn.disabled = false;
+    btn.textContent = 'Could not load. Try again';
+  }
+}
+
 async function load() {
   const my = ++seq;
   const p = params();
+  p.delete('page'); // older links used pages; the shop now loads more on demand
   const cat = (store?.categories || []).find((c) => c.slug === p.get('category'));
   const heading = p.get('q') ? `Results for “${p.get('q')}”` : cat ? cat.name : p.get('sale') === '1' ? 'Special offers' : 'All products';
   render($('#shop-title'), heading);
@@ -117,23 +166,24 @@ async function load() {
 
   let data;
   try {
-    data = await api(`/api/products?${p}&limit=24`);
+    data = await api(`/api/products?${p}&limit=${PAGE_SIZE}`);
   } catch (err) {
     render(resultsEl, html`<div class="alert alert-error">${err.message}</div>`);
     return;
   }
   if (my !== seq) return;
   resultsEl.removeAttribute('aria-busy');
+  state = { page: data.page, pages: data.pages, total: data.total, shown: data.items.length };
   // Re-render filters but keep keyboard focus on the control the shopper just used.
   const active = document.activeElement;
   const focusKey = active && filtersEl.contains(active) ? (active.dataset.brand !== undefined ? `[data-brand][value="${active.value}"]` : active.dataset.flag ? `[data-flag="${active.dataset.flag}"]` : null) : null;
+  const scrolled = $$('[data-scroll-list]', filtersEl).map((l) => l.scrollTop);
   renderFilters(data.facets);
-  if (focusKey) $(focusKey, filtersEl)?.focus();
+  $$('[data-scroll-list]', filtersEl).forEach((l, i) => { l.scrollTop = scrolled[i] || 0; syncFade(l); });
+  if (focusKey) $(focusKey, filtersEl)?.focus({ preventScroll: true });
 
   const chips = activeChips(data.facets);
   const sort = p.get('sort') || 'relevance';
-  const pages = Array.from({ length: data.pages }, (_, i) => i + 1);
-  const link = (n) => { const q = params(); if (n === 1) q.delete('page'); else q.set('page', n); return `/shop?${q}`; };
   render(resultsEl, html`
     <div class="shop-toolbar">
       <p aria-live="polite"><strong>${data.total}</strong> product${data.total === 1 ? '' : 's'}</p>
@@ -144,13 +194,12 @@ async function load() {
       </div>
     </div>
     ${chips.length ? html`<div class="active-filters">${chips.map(([k, l]) => html`<button class="chip" type="button" data-chip="${k}" aria-label="Remove filter ${l}">${l} <span aria-hidden="true">×</span></button>`)}<button class="link-btn" type="button" data-clear>Clear all</button></div>` : ''}
-    ${data.items.length ? html`<div class="grid-products">${data.items.map((x, i) => productCard(x, { lazy: i > 7 }))}</div>` : html`
+    ${data.items.length ? html`<div class="grid-products">${data.items.map((x, i) => productCard(x, { lazy: i > 7 }))}</div><div class="load-more">${loadMoreHtml()}</div>` : html`
       <div class="empty">
         <h2>No products found</h2>
         <p class="muted">${p.get('q') ? 'Try a shorter word, check the spelling, or browse a category.' : 'Try removing a filter.'}</p>
         <a class="btn btn-ghost" href="/shop">See all products</a>
-      </div>`}
-    ${data.pages > 1 ? html`<nav class="pager" aria-label="Pages">${pages.map((n) => n === data.page ? html`<span aria-current="page">${n}</span>` : html`<a href="${link(n)}" data-page>${n}</a>`)}</nav>` : ''}`);
+      </div>`}`);
 }
 
 resultsEl.addEventListener('change', (e) => { if (e.target.matches('[data-sort]')) setParams({ sort: e.target.value === 'relevance' ? '' : e.target.value }); });
@@ -159,8 +208,8 @@ resultsEl.addEventListener('click', (e) => {
   const chip = e.target.closest('[data-chip]');
   if (chip) removeChip(chip.dataset.chip);
   if (e.target.closest('[data-clear]')) setParams({ q: '', brand: '', min: '', max: '', in_stock: '', sale: '', featured: '' });
-  const pg = e.target.closest('a[data-page]');
-  if (pg) { e.preventDefault(); history.pushState(null, '', pg.href); load(); resultsEl.scrollIntoView({ block: 'start' }); }
+  const more = e.target.closest('[data-load-more]');
+  if (more) loadMore(more);
 });
 
 // Search from the header without reloading the page.

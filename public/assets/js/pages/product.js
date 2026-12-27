@@ -1,4 +1,5 @@
 import { initLayout, api, html, render, $, $$, money, priceHtml, bindQuickAdd, cart, toast, waLink, icon, prose, dateFmt, carouselSection, flyToCart, reduceMotion } from '../core.js';
+import { openLightbox } from '../lightbox.js';
 
 const slug = new URLSearchParams(location.search).get('slug');
 const storeP = initLayout({ title: 'Product' });
@@ -21,7 +22,7 @@ if (meta) meta.content = product.short_description || product.name;
 const maxPerItem = store?.max_qty_per_item || 10;
 let variant = product.variants.find((v) => v.in_stock) || product.variants[0];
 let qty = 1;
-let imageIndex = 0;
+let lastVariantId = null;
 
 function stockLine(v) {
   if (!v.in_stock) return html`<p class="stock-line out">Out of stock</p>`;
@@ -29,9 +30,20 @@ function stockLine(v) {
   return html`<p class="stock-line ok">In stock</p>`;
 }
 
+// Short facts become tiles; long text (for example fragrance notes) sits beside the description.
+const shortFacts = product.details.filter((x) => !x.long && String(x.value).length <= 40);
+const longFacts = product.details.filter((x) => x.long || String(x.value).length > 40);
+
 const d = store?.delivery || {};
 const c = store?.contact || {};
-const images = product.images.length ? product.images : [{ path: '', alt: product.name }];
+// Photos: the product's own images, then any variant photos that are not already in the list.
+const gallery = product.images.map((i) => ({ path: i.path, alt: i.alt || product.name }));
+for (const v of product.variants) {
+  if (v.image && !gallery.some((g) => g.path === v.image)) gallery.push({ path: v.image, alt: `${product.name} ${v.label}`.trim(), variant: v.id });
+}
+if (!gallery.length) gallery.push({ path: '', alt: product.name });
+const indexFor = (v) => (v?.image ? gallery.findIndex((g) => g.path === v.image) : -1);
+let imageIndex = Math.max(0, indexFor(variant));
 const multi = product.variants.length > 1 || (product.variants[0]?.label && product.variants.length === 1);
 
 render(main, html`
@@ -43,9 +55,13 @@ render(main, html`
     </ol></nav>
     <div class="product">
       <div class="gallery">
-        <div class="gallery-main" id="gallery-main"><img id="main-img" src="${images[0].path}" alt="${images[0].alt || product.name}" width="900" height="900"><span class="card-flags" id="flag-slot"></span></div>
-        ${images.length > 1 ? html`<ul class="thumbs" aria-label="Product images">${images.map((im, i) => html`
-          <li><button type="button" data-img="${i}" aria-current="${i === 0}" aria-label="Show image ${i + 1} of ${images.length}"><img src="${im.path}" alt="" loading="lazy" width="150" height="150"></button></li>`)}</ul>` : ''}
+        <button type="button" class="gallery-main" id="gallery-main" ${gallery[0].path ? '' : html`disabled`} aria-label="Open photo to zoom">
+          <img id="main-img" src="${gallery[imageIndex].path}" alt="${gallery[imageIndex].alt}" width="900" height="900">
+          <span class="card-flags" id="flag-slot"></span>
+          ${gallery[0].path ? html`<span class="zoom-hint">${icon('zoomIn')}Click to zoom</span>` : ''}
+        </button>
+        ${gallery.length > 1 ? html`<ul class="thumbs" aria-label="Product images">${gallery.map((im, i) => html`
+          <li><button type="button" data-img="${i}" aria-current="${i === imageIndex}" aria-label="Show image ${i + 1} of ${gallery.length}"><img src="${im.path}" alt="" loading="lazy" width="150" height="150"></button></li>`)}</ul>` : ''}
       </div>
       <div class="buy">
         <div style="display:grid;gap:8px">
@@ -84,12 +100,18 @@ render(main, html`
       </div>
     </div>
 
-    <div class="product-more">
-      ${product.details.length ? html`<section><h2>Product details</h2><table class="spec"><tbody>
-        ${product.details.map((x) => html`<tr><th scope="row">${x.label}</th><td>${x.value}</td></tr>`)}
-      </tbody></table></section>` : ''}
-      ${product.description ? html`<section><h2>Description</h2><div class="prose">${prose(product.description)}</div></section>` : ''}
-    </div>
+    ${product.description || product.details.length ? html`
+    <section class="about" data-reveal aria-labelledby="about-h">
+      <div class="about-head">
+        <p class="about-kicker">${icon('sparkle')}About this product</p>
+        <h2 id="about-h">${product.name}</h2>
+      </div>
+      ${shortFacts.length ? html`<dl class="facts-row" data-stagger data-reveal>${shortFacts.map((x) => html`<div><dt>${x.label}</dt><dd>${x.value}</dd></div>`)}</dl>` : ''}
+      <div class="about-body ${longFacts.length && product.description ? 'has-both' : ''}">
+        ${product.description ? html`<div class="about-text prose">${prose(product.description)}</div>` : ''}
+        ${longFacts.length ? html`<div class="about-more">${longFacts.map((x) => html`<div><h3>${x.label}</h3><p>${x.value}</p></div>`)}</div>` : ''}
+      </div>
+    </section>` : ''}
 
     ${product.related.length ? html`<section class="section">${carouselSection({
       title: 'You may also like', items: product.related,
@@ -101,7 +123,24 @@ render(main, html`
 const qtyInput = $('#qty');
 function maxQty() { return Math.max(1, Math.min(variant.stock, maxPerItem)); }
 
+const mainImg = $('#main-img');
+function showImage(i) {
+  if (i === imageIndex || !gallery[i]) return;
+  imageIndex = i;
+  const im = gallery[i];
+  const swap = () => { mainImg.src = im.path; mainImg.alt = im.alt; mainImg.classList.remove('is-swapping'); };
+  if (reduceMotion) swap(); else { mainImg.classList.add('is-swapping'); setTimeout(swap, 160); }
+  for (const b of $$('[data-img]')) b.setAttribute('aria-current', String(Number(b.dataset.img) === i));
+}
+
 function update() {
+  if (lastVariantId !== variant.id) {
+    // Picking an option shows that option's own photo.
+    const vi = indexFor(variant);
+    if (vi >= 0) showImage(vi);
+    else if (gallery[imageIndex]?.variant) showImage(0);
+    lastVariantId = variant.id;
+  }
   render($('#price-slot'), priceHtml({ ...variant, price_varies: false }));
   render($('#stock-slot'), stockLine(variant));
   const pct = variant.price < variant.regular_price ? Math.round((1 - variant.price / variant.regular_price) * 100) : 0;
@@ -129,14 +168,15 @@ main.addEventListener('click', (e) => {
   const qb = e.target.closest('[data-qty]');
   if (qb) { qty = Math.min(Math.max(1, qty + Number(qb.dataset.qty)), maxQty()); update(); }
   const tb = e.target.closest('[data-img]');
-  if (tb) {
-    imageIndex = Number(tb.dataset.img);
-    const im = images[imageIndex];
-    const main = $('#main-img');
-    const swap = () => { main.src = im.path; main.alt = im.alt || product.name; main.classList.remove('is-swapping'); };
-    if (reduceMotion) swap();
-    else { main.classList.add('is-swapping'); setTimeout(swap, 180); }
-    for (const b of $$('[data-img]')) b.setAttribute('aria-current', String(Number(b.dataset.img) === imageIndex));
+  if (tb) showImage(Number(tb.dataset.img));
+  if (e.target.closest('#gallery-main') && gallery[0].path) {
+    openLightbox(gallery, imageIndex, (i) => {
+      showImage(i);
+      // Landing on a variant's photo also selects that variant.
+      const g = gallery[i];
+      const v = product.variants.find((x) => x.id === g.variant) || product.variants.find((x) => x.image && x.image === g.path);
+      if (v && v.id !== variant.id) { variant = v; update(); }
+    });
   }
 });
 qtyInput.addEventListener('change', () => { qty = Math.floor(Number(qtyInput.value)) || 1; update(); });
@@ -153,18 +193,6 @@ function addToCart() {
   cart.add(variant.id, qty, maxQty());
   return 'full';
 }
-// Hover zoom on the main image (mouse only).
-const gm = $('#gallery-main');
-if (matchMedia('(hover: hover)').matches && images[0].path) {
-  gm.addEventListener('pointermove', (e) => {
-    const r = gm.getBoundingClientRect();
-    gm.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
-    gm.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
-  });
-  gm.addEventListener('pointerenter', () => gm.classList.add('is-zoom'));
-  gm.addEventListener('pointerleave', () => gm.classList.remove('is-zoom'));
-}
-
 $('#add').addEventListener('click', () => {
   const r = addToCart();
   if (r) flyToCart($('#main-img'));

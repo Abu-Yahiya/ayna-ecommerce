@@ -51,7 +51,7 @@ async function list(el) {
 }
 
 // ---------- Editor ----------
-const blankVariant = () => ({ id: null, label: '', sku: '', price: '', sale_price: '', stock: 0, low_stock_threshold: '', batch_no: '', expiry_date: '', is_active: 1 });
+const blankVariant = () => ({ id: null, image: '', label: '', sku: '', price: '', sale_price: '', stock: 0, low_stock_threshold: '', batch_no: '', expiry_date: '', is_active: 1 });
 
 async function editor(el, id) {
   const meta = await loadMeta(true);
@@ -158,8 +158,15 @@ async function editor(el, id) {
   function paintVariants() {
     const multi = model.variants.length > 1;
     render($('#variants'), html`
-      <thead><tr><th>Name${multi ? '' : ' (optional)'}</th><th>SKU</th><th>Price (৳)</th><th>Sale price</th><th>Stock</th><th>Low at</th><th>Batch</th><th>Expiry</th><th>On sale</th><th></th></tr></thead>
+      <thead><tr><th>Photo</th><th>Name${multi ? '' : ' (optional)'}</th><th>SKU</th><th>Price (৳)</th><th>Sale price</th><th>Stock</th><th>Low at</th><th>Batch</th><th>Expiry</th><th>On sale</th><th></th></tr></thead>
       <tbody>${model.variants.map((v, i) => html`<tr>
+        <td><div class="vimg">
+          <label class="vimg-pick ${v.image ? 'has-img' : ''}" title="${v.image ? 'Change photo' : 'Add a photo for this variant'}">
+            ${v.image ? html`<img src="${v.image}" alt="Variant ${i + 1} photo">` : html`<span aria-hidden="true">+</span>`}
+            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" data-vimg="${i}" aria-label="Variant ${i + 1} photo">
+          </label>
+          ${v.image ? html`<button type="button" class="link-btn" data-vimg-clear="${i}" aria-label="Remove variant ${i + 1} photo">Remove</button>` : ''}
+        </div></td>
         <td><input class="input" data-v="${i}" data-k="label" value="${v.label}" placeholder="${multi ? 'E.g. 100 ml' : 'E.g. 100 ml'}" aria-label="Variant ${i + 1} name" style="min-width:110px"></td>
         <td><input class="input" data-v="${i}" data-k="sku" value="${v.sku || ''}" aria-label="Variant ${i + 1} SKU" style="min-width:100px"></td>
         <td><input class="input" data-v="${i}" data-k="price" type="number" min="0" inputmode="numeric" value="${v.price}" aria-label="Variant ${i + 1} price" required style="width:96px"></td>
@@ -210,13 +217,26 @@ async function editor(el, id) {
     model.variants[+t.dataset.v][t.dataset.k] = t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value;
     markDirty();
   });
-  $('#variants').addEventListener('change', (e) => {
+  $('#variants').addEventListener('change', async (e) => {
     const t = e.target;
+    if (t.dataset.vimg !== undefined) {
+      const file = t.files[0];
+      if (!file) return;
+      try {
+        toast(`Uploading ${file.name}…`, { timeout: 1500 });
+        model.variants[+t.dataset.vimg].image = await uploadImage(file);
+        markDirty();
+        paintVariants();
+      } catch (err) { toast(err.message, { error: true }); }
+      return;
+    }
     if (t.type === 'checkbox' && t.dataset.v !== undefined) { model.variants[+t.dataset.v].is_active = t.checked ? 1 : 0; markDirty(); }
   });
   $('#variants').addEventListener('click', (e) => {
     const t = e.target.closest('[data-v-del]');
     if (t) { model.variants.splice(+t.dataset.vDel, 1); markDirty(); paintVariants(); }
+    const c = e.target.closest('[data-vimg-clear]');
+    if (c) { model.variants[+c.dataset.vimgClear].image = ''; markDirty(); paintVariants(); }
   });
   $('[data-add-variant]', el).addEventListener('click', () => {
     const last = model.variants.at(-1);
@@ -240,7 +260,7 @@ async function editor(el, id) {
       variants: model.variants.map((v) => ({
         id: v.id || undefined, label: v.label, sku: v.sku, price: v.price, sale_price: v.sale_price === '' ? null : v.sale_price,
         stock: v.stock === '' ? 0 : v.stock, low_stock_threshold: v.low_stock_threshold === '' ? null : v.low_stock_threshold,
-        batch_no: v.batch_no, expiry_date: v.expiry_date, is_active: v.is_active,
+        batch_no: v.batch_no, expiry_date: v.expiry_date, is_active: v.is_active, image: v.image || '',
       })),
     };
     const btn = form.querySelector('[type=submit]');

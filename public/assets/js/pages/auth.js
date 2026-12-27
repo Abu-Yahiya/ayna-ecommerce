@@ -1,5 +1,5 @@
 // Login, register, forgot-password, reset-password and track-order forms.
-import { initLayout, api, html, render, $, getMe, showFieldErrors, formData, setBusy } from '../core.js';
+import { initLayout, api, html, render, $, getMe, showFieldErrors, formData, setBusy, savedOrders, icon, money, dateFmt } from '../core.js';
 
 const page = document.body.dataset.page;
 const TITLES = { login: 'Log in', register: 'Create account', forgot: 'Forgot password', reset: 'Choose a new password', track: 'Track your order' };
@@ -64,8 +64,38 @@ if (page === 'reset') {
 
 if (page === 'track') {
   if (qs.get('no')) form.order_no.value = qs.get('no');
+  paintSaved();
   submit(async (d) => {
     const r = await api('/api/track', { method: 'POST', body: d });
     location.href = `/order?no=${encodeURIComponent(r.order_no)}&t=${encodeURIComponent(r.token)}`;
   });
+}
+
+// Orders this browser placed or opened, so a guest can get back to an order without the number.
+function paintSaved() {
+  const slot = document.getElementById('saved');
+  if (!slot) return;
+  const list = savedOrders.list();
+  if (!list.length) { render(slot, ''); return; }
+  render(slot, html`
+    <section class="saved-orders" aria-label="Your orders on this device">
+      <h2>Your orders on this device</h2>
+      ${list.map((o) => html`
+        <a class="saved-order" href="/order?no=${encodeURIComponent(o.no)}&t=${encodeURIComponent(o.t)}" data-saved="${o.no}">
+          <strong>Order #${o.no}</strong>
+          <span class="sub">${o.at ? dateFmt(o.at) : ''}${o.total ? ` · ${money(o.total)}` : ''}<span data-status></span></span>
+          <span class="go">${icon('arrowRight')}</span>
+        </a>`)}
+      <p class="saved-note"><span>Saved in this browser only.</span><button class="link-btn" type="button" data-forget>Clear this list</button></p>
+    </section>
+    <p class="divider-text">or find an order with its number</p>`);
+  slot.querySelector('[data-forget]').addEventListener('click', () => { savedOrders.clear(); paintSaved(); });
+  // Show the live status of each saved order; forget orders that no longer exist.
+  for (const o of list.slice(0, 8)) {
+    api(`/api/orders/${encodeURIComponent(o.no)}?t=${encodeURIComponent(o.t)}`).then((d) => {
+      const el = slot.querySelector(`[data-saved="${CSS.escape(String(o.no))}"] [data-status]`);
+      if (el) el.textContent = ` · ${d.status_label}`;
+      savedOrders.add({ no: o.no, t: o.t, total: d.total, at: d.created_at });
+    }).catch((err) => { if (err.status === 404) { savedOrders.remove(o.no); slot.querySelector(`[data-saved="${CSS.escape(String(o.no))}"]`)?.remove(); } });
+  }
 }

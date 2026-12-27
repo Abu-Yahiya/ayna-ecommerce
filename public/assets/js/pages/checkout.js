@@ -1,4 +1,4 @@
-import { initLayout, api, html, render, $, $$, money, cart, getMe, showFieldErrors, setBusy, ApiError } from '../core.js';
+import { initLayout, api, html, render, $, $$, money, cart, getMe, showFieldErrors, setBusy, ApiError, savedOrders } from '../core.js';
 
 const [store, me] = await Promise.all([initLayout({ title: 'Checkout' }), getMe()]);
 const root = $('#checkout');
@@ -129,6 +129,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const res = await api('/api/checkout', { method: 'POST', body });
     cart.clear();
+    savedOrders.add({ no: res.order_no, t: res.token, at: new Date().toISOString() });
     location.href = res.redirect;
   } catch (err) {
     setBusy(btn, false);

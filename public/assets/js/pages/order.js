@@ -1,4 +1,4 @@
-import { initLayout, api, html, render, $, money, dateTimeFmt, waLink, icon, toast, getMe } from '../core.js';
+import { initLayout, api, html, render, $, money, dateTimeFmt, waLink, icon, toast, getMe, savedOrders } from '../core.js';
 
 const qs = new URLSearchParams(location.search);
 const no = qs.get('no');
@@ -24,7 +24,8 @@ function stepsHtml(o) {
     return html`<p class="status-text s-${o.status}" style="font-size:1.25rem">${o.status_label}</p>`;
   }
   const idx = STEPS.indexOf(o.status);
-  return html`<ol class="steps" aria-label="Order progress">${STEPS.map((s, i) => html`<li class="${i < idx ? 'done' : i === idx ? 'current' : ''}" ${i === idx ? html`aria-current="step"` : ''}>${STEP_LABEL[s]}</li>`)}</ol>`;
+  const delivered = o.status === 'delivered';
+  return html`<ol class="steps ${delivered ? 'is-delivered' : ''}" aria-label="Order progress">${STEPS.map((s, i) => html`<li style="--i:${i}" class="${i < idx ? 'done' : i === idx ? 'current' : ''}" ${i === idx ? html`aria-current="step"` : ''}>${STEP_LABEL[s]}</li>`)}</ol>`;
 }
 
 async function load() {
@@ -35,6 +36,7 @@ async function load() {
     render(root, html`<div class="empty"><h1 style="font-size:1.5rem">Order not found</h1><p class="muted">Check the link, or find your order with its number and your phone number.</p><a class="btn" href="/track">Track an order</a></div>`);
     return;
   }
+  if (token) savedOrders.add({ no: o.order_no, t: token, total: o.total, at: o.created_at });
   const c = store?.contact || {};
   const wa = waLink(c.whatsapp, `Hello, I have a question about order #${o.order_no}.`);
   const isGuestLink = !me && token;

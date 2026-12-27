@@ -41,6 +41,35 @@ render(hero, html`
     </ul>
   </div>`);
 
+// Colour the top notice strip like the top of the hero photo, so the two read as one surface.
+(function matchTopColour() {
+  const src = store?.hero_image;
+  if (!src) return;
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 48; c.height = 6;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      // Average the top strip of the photo (as the hero crops it: centred, covering the width).
+      const ratio = Math.max(hero.clientWidth / im.naturalWidth, hero.clientHeight / im.naturalHeight);
+      const visibleH = hero.clientHeight / ratio;
+      const sy = Math.max(0, (im.naturalHeight - visibleH) / 2);
+      ctx.drawImage(im, 0, sy, im.naturalWidth, Math.max(1, visibleH * 0.06), 0, 0, 48, 6);
+      const d = ctx.getImageData(0, 0, 48, 6).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4;
+      // The hero darkens its top edge with a 55% overlay of #0f0a08; do the same so the colours meet.
+      const mix = (v, o) => Math.round((v / n) * 0.45 + o * 0.55);
+      const col = `rgb(${mix(r, 15)}, ${mix(g, 10)}, ${mix(b, 8)})`;
+      document.documentElement.style.setProperty('--hero-top', col);
+      try { localStorage.setItem('hero-top', col); } catch { /* storage blocked */ }
+    } catch { /* image not readable: keep the default colour */ }
+  };
+  im.src = src;
+})();
+
 // Parallax: the background drifts with scroll, the products follow the pointer.
 if (!reduceMotion) {
   let raf = 0;

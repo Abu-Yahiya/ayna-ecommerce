@@ -1,4 +1,4 @@
-import { api, html, render, $, $$, money, dateTimeFmt, statusBadge, payBadge, route, setQuery, pager, dialog, downloadCsv, toast, state, refreshCounts, formValues, fieldErrors } from './app.js';
+import { api, html, render, $, $$, money, dateTimeFmt, statusBadge, payBadge, route, setQuery, pager, dialog, downloadCsv, toast, state, refreshCounts, formValues, fieldErrors, adminIcon, go } from './app.js';
 
 export default async function orders(el, r) {
   if (r.parts[1]) return detail(el, r.parts[1]);
@@ -31,9 +31,9 @@ async function list(el) {
       <label class="muted" for="ot">To</label><input class="input" id="ot" name="to" type="date" value="${q.get('to') || ''}">
       <button class="btn btn-sm" type="submit">Filter</button>
     </form>
-    ${d.items.length ? html`<div class="table-wrap"><table class="t"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Area</th><th>Status</th><th>Payment</th><th class="num">Items</th><th class="num">Total</th></tr></thead><tbody>
-      ${d.items.map((o) => html`<tr>
-        <td><a class="row-link" href="#/orders/${o.order_no}">#${o.order_no}</a></td>
+    ${d.items.length ? html`<div class="table-wrap"><table class="t"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Area</th><th>Status</th><th>Payment</th><th class="num">Items</th><th class="num">Total</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+      ${d.items.map((o) => html`<tr class="row-click" data-order="${o.order_no}" tabindex="0" aria-label="Open order ${o.order_no}">
+        <td><span class="order-id"><a class="row-link" href="#/orders/${o.order_no}">#${o.order_no}</a><button class="copy-btn" type="button" data-copy="${o.order_no}" title="Copy order number" aria-label="Copy order number ${o.order_no}">${adminIcon('copy')}</button></span></td>
         <td style="white-space:nowrap">${dateTimeFmt(o.created_at)}</td>
         <td>${o.customer_name}<br><span class="muted">${o.phone}</span></td>
         <td>${o.city}<br><span class="muted">${o.area === 'dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}</span></td>
@@ -41,9 +41,33 @@ async function list(el) {
         <td>${payBadge(o.payment_status)}<br><span class="muted">${o.payment_method === 'cod' ? 'COD' : 'Online'}</span></td>
         <td class="num">${o.item_count}</td>
         <td class="num"><strong>${money(o.total)}</strong></td>
+        <td class="act"><a class="btn btn-ghost btn-sm view-btn" href="#/orders/${o.order_no}">${adminIcon('eye')}View</a></td>
       </tr>`)}
     </tbody></table></div>` : html`<div class="card-a empty-a">No orders match these filters.</div>`}
     ${pager(d.page, d.pages, (p) => { setQuery({ page: p }); list(el); })}`);
+
+  // Whole row opens the order. Links, buttons and text selection keep working as normal.
+  const table = $('table.t', el);
+  table?.addEventListener('click', async (e) => {
+    const copy = e.target.closest('[data-copy]');
+    if (copy) {
+      e.stopPropagation();
+      await copyText(copy.dataset.copy);
+      copy.classList.add('is-copied');
+      toast(`Order number ${copy.dataset.copy} copied`);
+      setTimeout(() => copy.classList.remove('is-copied'), 1400);
+      return;
+    }
+    if (e.target.closest('a, button, input, select, label')) return;
+    if (getSelection()?.toString()) return; // the user is selecting text
+    const row = e.target.closest('tr[data-order]');
+    if (row) go(`/orders/${row.dataset.order}`);
+  });
+  table?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.closest('a, button')) return;
+    const row = e.target.closest('tr[data-order]');
+    if (row) go(`/orders/${row.dataset.order}`);
+  });
 
   $('.seg', el).addEventListener('click', (e) => { const b = e.target.closest('[data-status]'); if (b) { setQuery({ status: b.dataset.status, page: '' }); list(el); } });
   $('[data-filters]', el).addEventListener('submit', (e) => { e.preventDefault(); setQuery({ ...formValues(e.target), page: '' }); list(el); });
@@ -57,7 +81,7 @@ async function detail(el, no) {
   render(el, html`
     <a class="back" href="#/orders">← All orders</a>
     <div class="view-head">
-      <div><h1>Order #${o.order_no}</h1><p>Placed ${dateTimeFmt(o.created_at)} · ${statusBadge(o.status, o.status_label)} · ${payBadge(o.payment_status)}</p></div>
+      <div><h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Order #${o.order_no}<button class="copy-btn" type="button" data-copy="${o.order_no}" title="Copy order number" aria-label="Copy order number ${o.order_no}">${adminIcon('copy')}</button></h1><p>Placed ${dateTimeFmt(o.created_at)} · ${statusBadge(o.status, o.status_label)} · ${payBadge(o.payment_status)}</p></div>
       <div class="actions">
         <a class="btn btn-ghost btn-sm" href="/admin/invoice?no=${o.order_no}" target="_blank" rel="noopener">Print invoice</a>
         <a class="btn btn-ghost btn-sm" href="/order?no=${o.order_no}" target="_blank" rel="noopener">Customer view</a>
@@ -159,6 +183,14 @@ async function detail(el, no) {
   });
 
   el.onclick = async (e) => {
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      await copyText(cp.dataset.copy);
+      cp.classList.add('is-copied');
+      toast(`Order number ${cp.dataset.copy} copied`);
+      setTimeout(() => cp.classList.remove('is-copied'), 1400);
+      return;
+    }
     const sb = e.target.closest('[data-serial]');
     if (sb) {
       const item = o.items.find((i) => i.id === Number(sb.dataset.serial));
@@ -199,4 +231,20 @@ async function detail(el, no) {
     if (!v.message.trim()) return;
     guard(() => api(`/api/admin/orders/${o.order_no}/note`, { method: 'PUT', body: { admin_note: o.admin_note, message: v.message, public: v.public } }), 'Update added');
   });
+}
+
+/** Copies text; falls back for pages that are not on HTTPS (clipboard API needs a secure page). */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(String(text));
+  } catch {
+    const t = document.createElement('textarea');
+    t.value = String(text);
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.append(t);
+    t.select();
+    try { document.execCommand('copy'); } catch { /* ignore */ }
+    t.remove();
+  }
 }

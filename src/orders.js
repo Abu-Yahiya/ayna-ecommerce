@@ -60,7 +60,7 @@ export function quoteCart(items, area = 'dhaka') {
   for (const [variantId, wanted] of merged) {
     const row = q.get(
       `SELECT v.*, p.name AS product_name, p.slug, p.is_active AS product_active, p.variant_name,
-              (SELECT path FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order, i.id LIMIT 1) AS image
+              (SELECT path FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order, i.id LIMIT 1) AS product_image
          FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?`, variantId);
     if (!row || !row.is_active || !row.product_active) {
       problems.push({ variant_id: variantId, message: 'This item is no longer available and was removed.' });
@@ -83,7 +83,7 @@ export function quoteCart(items, area = 'dhaka') {
       variant_label: row.label,
       variant_name: row.variant_name,
       sku: row.sku || '',
-      image: row.image,
+      image: row.image || row.product_image,
       price,
       regular_price: row.price,
       qty,

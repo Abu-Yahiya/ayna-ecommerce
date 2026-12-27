@@ -56,6 +56,7 @@ export function serializeVariant(v, { admin = false } = {}) {
     stock: admin ? v.stock : Math.max(0, Math.min(v.stock, 99)),
     batch_no: v.batch_no || '',
     expiry_date: v.expiry_date || '',
+    image: v.image || '',
   };
   if (admin) {
     out.sale_price = v.sale_price;

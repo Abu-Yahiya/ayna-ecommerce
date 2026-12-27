@@ -91,6 +91,7 @@ function productInput(body) {
       .int('stock', { label: 'Stock', min: 0, max: 1_000_000, def: 0 })
       .int('low_stock_threshold', { min: 0, max: 100000 })
       .str('batch_no', { max: 60 })
+      .str('image', { max: 200 })
       .str('expiry_date', { max: 10, pattern: /^\d{4}-\d{2}-\d{2}$/, patternMsg: 'Expiry date must be a date' })
       .done();
     x.is_active = rv.is_active === undefined ? 1 : (rv.is_active ? 1 : 0);
@@ -98,6 +99,7 @@ function productInput(body) {
     if (x.sale_price !== null && x.sale_price >= x.price) x.sale_price = null;
     if (rawVariants.length > 1 && !x.label) throw bad(`Variant ${idx + 1} needs a name, e.g. "100 ml"`);
     x.sku = x.sku || null;
+    x.image = isUploadPath(x.image) ? x.image : '';
     return x;
   });
   const skus = variants.map((x) => x.sku).filter(Boolean);
@@ -141,14 +143,14 @@ function saveProduct(input, id, adminId, attributesRaw) {
       const old = x.id && existing.get(x.id);
       if (old) {
         kept.add(old.id);
-        q.run(`UPDATE variants SET label=?, sku=?, price=?, sale_price=?, low_stock_threshold=?, batch_no=?, expiry_date=?, is_active=?, sort_order=? WHERE id=?`,
-          x.label, x.sku, x.price, x.sale_price, x.low_stock_threshold, x.batch_no, x.expiry_date, x.is_active, x.sort_order, old.id);
+        q.run(`UPDATE variants SET label=?, sku=?, price=?, sale_price=?, low_stock_threshold=?, batch_no=?, expiry_date=?, is_active=?, sort_order=?, image=? WHERE id=?`,
+          x.label, x.sku, x.price, x.sale_price, x.low_stock_threshold, x.batch_no, x.expiry_date, x.is_active, x.sort_order, x.image, old.id);
         if (x.stock !== null && x.stock !== old.stock) {
           adjustStock(old.id, x.stock - old.stock, 'manual', { userId: adminId, note: 'Edited on product form' });
         }
       } else {
-        const vid = Number(q.run(`INSERT INTO variants(product_id, label, sku, price, sale_price, stock, low_stock_threshold, batch_no, expiry_date, is_active, sort_order)
-          VALUES (?,?,?,?,?,0,?,?,?,?,?)`, id, x.label, x.sku, x.price, x.sale_price, x.low_stock_threshold, x.batch_no, x.expiry_date, x.is_active, x.sort_order).lastInsertRowid);
+        const vid = Number(q.run(`INSERT INTO variants(product_id, label, sku, price, sale_price, stock, low_stock_threshold, batch_no, expiry_date, is_active, sort_order, image)
+          VALUES (?,?,?,?,?,0,?,?,?,?,?,?)`, id, x.label, x.sku, x.price, x.sale_price, x.low_stock_threshold, x.batch_no, x.expiry_date, x.is_active, x.sort_order, x.image).lastInsertRowid);
         kept.add(vid);
         if (x.stock > 0) adjustStock(vid, x.stock, 'restock', { userId: adminId, note: 'Opening stock' });
       }
@@ -424,6 +426,7 @@ export default function register(r) {
       .oneOf('reason', ['restock', 'manual', 'damage', 'return', 'correction', 'expired'], { label: 'Reason' })
       .str('note', { max: 300 })
       .str('batch_no', { max: 60 })
+      .str('image', { max: 200 })
       .str('expiry_date', { max: 10, pattern: /^\d{4}-\d{2}-\d{2}$/ })
       .done();
     let change = input.mode === 'add' ? input.qty : input.mode === 'remove' ? -input.qty : input.qty - variant.stock;

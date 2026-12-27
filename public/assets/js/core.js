@@ -48,13 +48,18 @@ export class ApiError extends Error {
   constructor(message, status, fields) { super(message); this.status = status; this.fields = fields || {}; }
 }
 export async function api(path, { method = 'GET', body } = {}) {
+  method = method.toUpperCase();
+  // The server only accepts changes sent as JSON (part of its cross-site request protection),
+  // so every POST/PUT/DELETE carries a JSON body, even when there is nothing to send.
+  const changes = method !== 'GET' && method !== 'HEAD';
+  if (changes && body === undefined) body = {};
   let res;
   try {
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: changes ? { 'Content-Type': 'application/json' } : {},
+      body: changes ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError('You seem to be offline. Check your connection and try again.', 0);
@@ -137,6 +142,28 @@ function updateCartCount(silent = false) {
   for (const el of $$('[data-cart-label]')) el.setAttribute('aria-label', `Cart, ${n} item${n === 1 ? '' : 's'}`);
 }
 
+// ---------- Orders remembered on this device (so guests can find an order if they lose the number) ----------
+const ORDERS_KEY = 'orders:v1';
+export const savedOrders = {
+  list() {
+    try {
+      const v = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((o) => o && o.no && o.t).slice(0, 30) : [];
+    } catch { return []; }
+  },
+  add(entry) {
+    if (!entry?.no || !entry?.t) return;
+    const list = this.list().filter((o) => String(o.no) !== String(entry.no));
+    const old = this.list().find((o) => String(o.no) === String(entry.no));
+    list.unshift({ ...old, ...entry, no: String(entry.no) });
+    try { localStorage.setItem(ORDERS_KEY, JSON.stringify(list.slice(0, 30))); } catch { /* storage full or blocked */ }
+  },
+  remove(no) {
+    try { localStorage.setItem(ORDERS_KEY, JSON.stringify(this.list().filter((o) => String(o.no) !== String(no)))); } catch { /* ignore */ }
+  },
+  clear() { try { localStorage.removeItem(ORDERS_KEY); } catch { /* ignore */ } },
+};
+
 // ---------- Toasts ----------
 export function toast(message, { link, linkText, error = false, timeout = 4200 } = {}) {
   let zone = $('.toast-zone');
@@ -186,6 +213,11 @@ const ICONS = {
   lock: `<rect x="5" y="10.5" width="14" height="10" rx="2.2" ${S}/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" ${S}/>`,
   doc: `<path d="M7 3h7l4 4v14H7z" ${S}/><path d="M14 3v4h4M10 12h5M10 16h5" ${S}/>`,
   sparkle: `<path d="M12 3c.5 4.3 2.7 6.5 7 7-4.3.5-6.5 2.7-7 7-.5-4.3-2.7-6.5-7-7 4.3-.5 6.5-2.7 7-7Z" fill="currentColor"/>`,
+  zoomIn: `<circle cx="10.5" cy="10.5" r="7" ${S}/><path d="m20.5 20.5-5-5M10.5 7.5v6M7.5 10.5h6" ${S}/>`,
+  zoomOut: `<circle cx="10.5" cy="10.5" r="7" ${S}/><path d="m20.5 20.5-5-5M7.5 10.5h6" ${S}/>`,
+  sliders: `<path d="M4 7h9M17 7h3M4 17h3M11 17h9" ${S}/><circle cx="15" cy="7" r="2" ${S}/><circle cx="9" cy="17" r="2" ${S}/>`,
+  copy: `<rect x="8.5" y="8.5" width="11" height="11" rx="2.2" ${S}/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" ${S}/>`,
+  eye: `<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" ${S}/><circle cx="12" cy="12" r="2.8" ${S}/>`,
   tag: `<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.1 7.1a1 1 0 0 1-1.4 0Z" ${S}/><circle cx="8" cy="8" r="1.4" ${S}/>`,
   whatsapp: '<path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.6 1.1 2.7c.1.2 1.9 2.9 4.6 4.1 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/>',
   facebook: '<path fill="currentColor" d="M13.5 21v-7.2h2.4l.4-2.8h-2.8V9.2c0-.8.2-1.4 1.4-1.4h1.5V5.3a20 20 0 0 0-2.2-.1c-2.2 0-3.7 1.3-3.7 3.8V11H8v2.8h2.5V21h3Z"/>',
@@ -368,6 +400,10 @@ function bindHeader() {
 }
 
 function paintLayout(store) {
+  try {
+    const c = localStorage.getItem('hero-top');
+    if (c && /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(c)) document.documentElement.style.setProperty('--hero-top', c);
+  } catch { /* storage blocked */ }
   const path = location.pathname.replace(/\/$/, '') || '/';
   const head = $('#site-header');
   const foot = $('#site-footer');
@@ -408,7 +444,8 @@ export function productCard(p, { lazy = true } = {}) {
           ${out ? html`<span class="flag flag-out">Sold out</span>` : ''}
         </span>
       </a>
-      ${quickAdd ? html`<button class="card-add" type="button" data-quick-add="${p.default_variant_id}" data-name="${p.name}" aria-label="Add ${p.name} to cart">${icon('bag')}<span>Add</span></button>` : ''}
+      ${quickAdd ? html`<button class="card-add" type="button" data-quick-add="${p.default_variant_id}" data-name="${p.name}" aria-label="Add ${p.name} to cart">${icon('bag')}<span>Add</span></button>`
+        : !out && p.variant_count > 1 ? html`<a class="card-add card-options" href="/product?slug=${p.slug}" aria-label="View options for ${p.name}">${icon('sliders')}<span>View options</span></a>` : ''}
       </div>
       <div class="card-body">
         ${p.brand ? html`<span class="card-brand">${p.brand.name}</span>` : ''}

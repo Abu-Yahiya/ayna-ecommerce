@@ -276,6 +276,10 @@ const MIGRATIONS = [
     value TEXT NOT NULL
   );
   `,
+  // 2: each variant can have its own photo
+  `
+  ALTER TABLE variants ADD COLUMN image TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function migrate() {
