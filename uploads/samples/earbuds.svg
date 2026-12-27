@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#ece6dc"/>
+  
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3ece0"/><stop offset="1" stop-color="#cbbda6"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6dccb"/><stop offset="1" stop-color="#b2a387"/></linearGradient></defs>
+    <ellipse cx="400" cy="706" rx="180" ry="16" fill="#000" opacity=".10"/>
+    <rect x="230" y="420" width="340" height="280" rx="120" fill="url(#g)"/>
+    <path d="M232 520 H568" stroke="#cbbda6" stroke-opacity=".5" stroke-width="4"/>
+    <circle cx="400" cy="600" r="9" fill="#e6dccb"/>
+    <rect x="262" y="440" width="22" height="220" rx="11" fill="#fff" opacity=".28"/>
+    <g transform="translate(330 250)"><rect x="0" y="40" width="34" height="110" rx="17" fill="url(#cap)"/><circle cx="17" cy="40" r="40" fill="url(#cap)"/></g>
+    <g transform="translate(450 270)"><rect x="0" y="40" width="34" height="110" rx="17" fill="url(#cap)"/><circle cx="17" cy="40" r="40" fill="url(#cap)"/></g>
+</svg>
