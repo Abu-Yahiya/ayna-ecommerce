@@ -93,6 +93,7 @@ export function getMe(refresh = false) {
 }
 export async function logout() {
   await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {});
+  try { sessionStorage.removeItem('me:role'); } catch { /* storage blocked */ }
   location.href = '/';
 }
 
@@ -189,6 +190,8 @@ const S = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="
 const ICONS = {
   search: `<path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm10.5 3-5.2-5.2" ${S}/>`,
   bag: `<path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9L5 8Z" ${S}/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" ${S}/>`,
+  grid: `<rect x="4" y="4" width="7" height="7" rx="1.6" ${S}/><rect x="13" y="4" width="7" height="7" rx="1.6" ${S}/><rect x="4" y="13" width="7" height="7" rx="1.6" ${S}/><rect x="13" y="13" width="7" height="7" rx="1.6" ${S}/>`,
+  logout: `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" ${S}/><path d="M10 16l-4-4 4-4M6 12h10" ${S}/>`,
   user: `<circle cx="12" cy="8" r="4" ${S}/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6" ${S}/>`,
   menu: `<path d="M4 7h16M4 12h10M4 17h16" ${S}/>`,
   close: `<path d="M6 6l12 12M18 6 6 18" ${S}/>`,
@@ -273,8 +276,8 @@ function headerHtml(store, path) {
               <input id="hs" name="q" type="search" placeholder="Search" value="${path === '/shop' ? params.get('q') || '' : ''}" autocomplete="off">
             </form>
             <a class="icon-btn hide-sm" href="/track" title="Track order">${icon('truck')}<span class="sr-only">Track order</span></a>
-            <a class="icon-btn" href="/account" data-account-link title="My account">${icon('user')}<span class="sr-only">My account</span></a>
             <a class="icon-btn cart-btn" href="/cart" data-cart-label aria-label="Cart">${icon('bag')}<span class="cart-count" data-cart-count hidden>0</span></a>
+            <a class="account-btn" href="/login" data-account-link>${icon('user')}<span class="account-label" data-account-label>Sign in</span></a>
           </div>
         </div>
         <div class="mobile-search">
@@ -291,8 +294,8 @@ function headerHtml(store, path) {
         </div>
         <div class="drawer-links drawer-sub">
           <a href="/track">${icon('truck')}Track order</a>
-          <a href="/account">${icon('user')}My account</a>
           <a href="/page?slug=contact">${icon('chat')}Contact us</a>
+          <a href="/login" data-account-link>${icon('user')}<span data-account-label>Sign in</span></a>
         </div>
       </nav>
     </div>`;
@@ -308,7 +311,7 @@ function footerHtml(store) {
     <footer class="site-footer">
       <div class="footer-glow" aria-hidden="true"></div>
       <div class="wrap">
-        <div class="footer-top" data-reveal>
+        <div class="footer-top">
           <div class="footer-brand">
             <a class="brand brand-light" href="/">${logoHtml(store)}</a>
             ${store?.tagline ? html`<p>${store.tagline}</p>` : ''}
@@ -319,7 +322,7 @@ function footerHtml(store) {
             ${c.email ? html`<a class="pill-link" href="mailto:${c.email}">${icon('mail')}Email us</a>` : ''}
           </div>
         </div>
-        <div class="footer-grid" data-reveal>
+        <div class="footer-grid">
           <div><h2>Shop</h2><ul>
             <li><a href="/shop">All products</a></li>
             ${(store?.categories || []).map((cat) => html`<li><a href="/shop?category=${cat.slug}">${cat.name}</a></li>`)}
@@ -349,7 +352,7 @@ function footerHtml(store) {
             ${socials.length ? html`<div class="socials">${socials.map(([n, ic, u]) => html`<a href="${u}" rel="noopener" target="_blank" aria-label="${n}" title="${n}">${icon(ic)}</a>`)}</div>` : ''}
           </div>
         </div>
-        ${pay.length ? html`<div class="footer-pay" data-reveal><span>We accept</span>${pay.map((m) => html`<span class="pay-chip">${icon(m.value === 'cod' ? 'cash' : 'card')}${m.label}</span>`)}</div>` : ''}
+        ${pay.length ? html`<div class="footer-pay"><span>We accept</span>${pay.map((m) => html`<span class="pay-chip">${icon(m.value === 'cod' ? 'cash' : 'card')}${m.label}</span>`)}</div>` : ''}
         <div class="footer-bottom">
           <span>© ${new Date().getFullYear()} ${store?.name || ''}. All rights reserved.</span>
           <span class="footer-legal"><a href="/page?slug=privacy">Privacy</a><a href="/page?slug=terms">Terms</a><button type="button" class="to-top" data-to-top>${icon('arrowUp')}Back to top</button></span>
@@ -399,6 +402,37 @@ function bindHeader() {
   onScroll();
 }
 
+// ---------- Account link in the header ----------
+// Signed out: "Sign in". Customer: "My Account". Admin: "Dashboard" (opens the admin panel).
+const ROLE_KEY = 'me:role';
+let knownRole = (() => { try { return sessionStorage.getItem(ROLE_KEY) || ''; } catch { return ''; } })();
+function accountTarget(role) {
+  if (role === 'admin') return { href: '/admin', label: 'Dashboard', ic: 'grid' };
+  if (role) return { href: '/account', label: 'My Account', ic: 'user' };
+  const here = location.pathname + location.search;
+  const skip = /^\/(login|register|forgot|reset)\b/.test(location.pathname) || here === '/';
+  return { href: skip ? '/login' : `/login?next=${encodeURIComponent(here)}`, label: 'Sign in', ic: 'user' };
+}
+function paintAccount() {
+  const t = accountTarget(knownRole);
+  for (const a of $$('[data-account-link]')) {
+    a.href = t.href;
+    a.classList.toggle('is-signed-in', Boolean(knownRole));
+    const svg = a.querySelector('svg');
+    if (svg) svg.outerHTML = String(icon(t.ic));
+    const label = a.querySelector('[data-account-label]');
+    if (label) label.textContent = t.label;
+  }
+}
+function setKnownRole(role) {
+  knownRole = role || '';
+  try {
+    if (knownRole) sessionStorage.setItem(ROLE_KEY, knownRole);
+    else sessionStorage.removeItem(ROLE_KEY);
+  } catch { /* storage blocked */ }
+  paintAccount();
+}
+
 function paintLayout(store) {
   try {
     const c = localStorage.getItem('hero-top');
@@ -409,6 +443,7 @@ function paintLayout(store) {
   const foot = $('#site-footer');
   if (head) render(head, headerHtml(store, path));
   if (foot) render(foot, footerHtml(store));
+  paintAccount();
   updateCartCount(true);
   bindHeader();
 }
@@ -422,10 +457,7 @@ export async function initLayout({ title } = {}) {
     if (!cached || JSON.stringify(cached) !== JSON.stringify(store)) paintLayout(store);
     document.title = title ? `${title} | ${store.name}` : `${store.name} | ${store.tagline}`;
   }
-  getMe().then((u) => {
-    const a = $('[data-account-link]');
-    if (a && u) { a.setAttribute('aria-label', `My account (${u.name})`); a.classList.add('is-signed-in'); }
-  });
+  getMe().then((u) => setKnownRole(u?.role));
   return store;
 }
 
